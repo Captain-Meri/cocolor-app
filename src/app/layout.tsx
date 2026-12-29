@@ -1,1 +1,1 @@
-export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="de"><head><script src="https://jsdelivr.net"></script></head><body className="bg-slate-50 text-slate-900">{children}</body></html>; }
+export default function RootLayout({ children }: { children: React.ReactNode }) { return <html lang="de"><head><script src="https://cdn.tailwindcss.com"></script></head><body className="bg-slate-50 text-slate-900">{children}</body></html>; }
