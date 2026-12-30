@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Artwork } from '@/types/cocolor';
 import { HomeTab, BookClubTab } from '@/components/FeedAndBookTabs';
 import { UploadTab, AtelierTab } from '@/components/UploadAndAtelierTabs';
+import BarcodeScanner from '@/components/BarcodeScanner';
 
 const DEMO_ARTWORKS: Artwork[] = [
   {
@@ -96,14 +97,15 @@ export default function CoColorApp() {
           </button>
         </nav>
 
-        {showScannerModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowScannerModal(false)}>
-            <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center" onClick={(e) => e.stopPropagation()}>
-              <h3 className="text-base font-bold mb-2">ISBN-Barcode scannen</h3>
-              <p className="text-xs text-slate-500 mb-4">Hier docken wir als Nächstes den scharfen Autofokus-Scanner an.</p>
-              <button onClick={() => setShowScannerModal(false)} className="w-full rounded-xl bg-[#0EA5E9] py-2.5 text-sm font-semibold text-white">Schließen</button>
-            </div>
-          </div>
+                {showScannerModal && (
+          <BarcodeScanner
+            onScanSuccess={(isbn) => {
+              setShowScannerModal(false);
+              setActiveTab('bookclub');
+              alert(`ISBN erkannt: ${isbn}`);
+            }}
+            onClose={() => setShowScannerModal(false)}
+          />
         )}
       </div>
     </div>
