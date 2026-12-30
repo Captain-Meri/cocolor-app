@@ -8,7 +8,9 @@ export interface BookInfo {
   cover_url: string;
   publisher?: string;
   total_pages?: number;
+  isNew?: boolean;
 }
+
 
 // 1. Buch per ISBN aus Supabase laden oder automatisch per OpenLibrary anlegen
 export async function getOrCreateBookByIsbn(rawIsbn: string): Promise<BookInfo> {
@@ -216,4 +218,86 @@ export async function addWipStepToArtwork(params: {
     materials: params.materials,
   });
   if (error) throw error;
+}
+export async function lookupBookByIsbn(rawIsbn: string): Promise<BookInfo> {
+  const isbn = rawIsbn.replace(/[^0-9X]/gi, '');
+  const { data: existing } = await supabase
+    .from('books')
+    .select('*')
+    .eq('isbn', isbn)
+    .maybeSingle();
+
+  if (existing) {
+    return {
+      isbn: existing.isbn,
+      title: existing.title || '',
+      author: existing.author || '',
+      cover_url: existing.cover_url || 'https://unsplash.com',
+      publisher: existing.publisher || '',
+      total_pages: existing.total_pages || 96,
+      isNew: false,
+    };
+  }
+
+  let title = '';
+  let author = '';
+  let coverUrl = '';
+  let publisher = '';
+  let totalPages = 96;
+
+  try {
+    const gRes = await fetch(`https://googleapis.com{isbn}`);
+    if (gRes.ok) {
+      const gData = await gRes.json();
+      const info = gData.items?.[0]?.volumeInfo;
+      if (info) {
+        title = info.title || '';
+        author = Array.isArray(info.authors) ? info.authors.join(', ') : '';
+        publisher = info.publisher || '';
+        totalPages = info.pageCount || 96;
+        if (info.imageLinks?.thumbnail) {
+          coverUrl = info.imageLinks.thumbnail.replace('http://', 'https://');
+        }
+      }
+    }
+  } catch {}
+
+  return {
+    isbn,
+    title,
+    author,
+    cover_url: coverUrl || 'https://unsplash.com',
+    publisher,
+    total_pages: totalPages,
+    isNew: true,
+  };
+}
+
+export async function saveBookToSupabase(book: BookInfo): Promise<BookInfo> {
+  const { data, error } = await supabase
+    .from('books')
+    .upsert(
+      {
+        isbn: book.isbn,
+        title: book.title || `Malbuch (${book.isbn})`,
+        author: book.author || 'Unbekannter Autor',
+        cover_url: book.cover_url,
+        publisher: book.publisher || '',
+        total_pages: book.total_pages || 96,
+      },
+      { onConflict: 'isbn' }
+    )
+    .select()
+    .single();
+
+  if (error) throw error;
+  return {
+    isbn: data.isbn,
+    title: data.title,
+    author: data.author,
+    cover_url: data.cover_url,
+    publisher: data.publisher,
+    total_pages: data.total_pages,
+    isNew: false,
+  };
 }
