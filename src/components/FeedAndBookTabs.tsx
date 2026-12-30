@@ -96,11 +96,15 @@ export function HomeTab({
 
 export function BookClubTab({
   artworks,
+  book,
+  templateUrl,
   currentPage,
   setCurrentPage,
   onOpenScanner,
 }: {
   artworks: Artwork[];
+  book: { isbn: string; title: string; author: string; cover_url: string; publisher?: string; total_pages?: number } | null;
+  templateUrl?: string;
   currentPage: number;
   setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
   onOpenScanner: () => void;
@@ -110,14 +114,14 @@ export function BookClubTab({
   return (
     <div>
       <BookClubHeader
-        title="Secret Garden"
-        author="Johanna Basford"
-        isbn="978-1780671062"
-        publisher="Laurence King Publishing"
-        totalPages={96}
-        coverUrl="https://unsplash.com"
+        title={book?.title || 'Secret Garden'}
+        author={book?.author || 'Johanna Basford'}
+        isbn={book?.isbn || '9781780671062'}
+        publisher={book?.publisher || 'Laurence King Publishing'}
+        totalPages={book?.total_pages || 96}
+        coverUrl={book?.cover_url || 'https://unsplash.com'}
         pageNumber={currentPage}
-        pageTemplateUrl="https://unsplash.com"
+        pageTemplateUrl={templateUrl}
         onPrevPage={() => setCurrentPage((p) => Math.max(1, p - 1))}
         onNextPage={() => setCurrentPage((p) => p + 1)}
         onOpenScanner={onOpenScanner}
@@ -144,7 +148,11 @@ export function BookClubTab({
         </div>
       </div>
 
-      {view === 'stack' ? (
+      {artworks.length === 0 ? (
+        <div className="p-8 text-center text-xs text-slate-400">
+          Noch keine Bilder auf Seite {currentPage}. Sei der Erste und lade dein Werk im Tab „Teilen“ hoch!
+        </div>
+      ) : view === 'stack' ? (
         <div className="divide-y divide-slate-200/80">
           {artworks.map((art) => (
             <article key={art.id} className="bg-white py-4">
@@ -157,6 +165,7 @@ export function BookClubTab({
         <div className="grid grid-cols-2 gap-2.5 p-3">
           {artworks.map((art) => {
             const latest = art.steps[art.steps.length - 1];
+            if (!latest) return null;
             return (
               <div
                 key={art.id}
