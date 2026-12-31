@@ -6,16 +6,14 @@ import WipCarousel from '@/components/WipCarousel';
 import BookClubHeader from '@/components/BookClubHeader';
 import { BookInfo, uploadImageToStorage, updateBookCover } from '@/lib/cocolorApi';
 
-
 export function HomeTab({
   artworks,
-  onOpenBook,
+  onOpenBookPage,
 }: {
   artworks: Artwork[];
-  onOpenBook: (page: number) => void;
+  onOpenBookPage: (bookIsbn: string, page: number) => void;
 }) {
   const [subTab, setSubTab] = useState<'following' | 'discover'>('following');
-  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
 
   return (
     <div>
@@ -31,12 +29,6 @@ export function HomeTab({
               <p className="text-[10px] text-slate-400">The Adult Coloring Club</p>
             </div>
           </div>
-          <button
-            onClick={() => onOpenBook(24)}
-            className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-[#0EA5E9]"
-          >
-            Zum Buch-Club →
-          </button>
         </div>
         <div className="flex">
           <button
@@ -59,38 +51,22 @@ export function HomeTab({
       </header>
 
       <main className="divide-y divide-slate-200/80">
-        {artworks.map((art) => {
-          const isLiked = !!likedIds[art.id];
-          return (
-            <article key={art.id} className="bg-white py-4">
-              <div className="flex items-center gap-2.5 px-4 mb-3">
-                <img src={art.artistAvatar} alt={art.artistName} className="h-9 w-9 rounded-full object-cover" />
-                <div>
-                  <p className="text-sm font-bold text-slate-900">{art.artistHandle}</p>
-                  <button
-                    onClick={() => onOpenBook(art.pageNumber)}
-                    className="text-xs text-slate-500 hover:text-[#0EA5E9]"
-                  >
-                    📖 {art.bookTitle} • S. {art.pageNumber}
-                  </button>
-                </div>
-              </div>
-              <WipCarousel steps={art.steps} />
-              <div className="flex items-center gap-5 px-4 pt-3 mt-1">
+        {artworks.map((art) => (
+          <article key={art.id} className="bg-white py-4">
+            <div className="flex items-center justify-between px-4 mb-3">
+              <div>
+                <p className="text-sm font-bold text-slate-900">{art.artistHandle}</p>
                 <button
-                  onClick={() => setLikedIds((p) => ({ ...p, [art.id]: !p[art.id] }))}
-                  className={`flex items-center gap-1.5 text-xs font-semibold ${
-                    isLiked ? 'text-[#F97316]' : 'text-slate-600'
-                  }`}
+                  onClick={() => onOpenBookPage(art.bookIsbn, art.pageNumber)}
+                  className="text-xs font-medium text-[#0EA5E9] hover:underline text-left"
                 >
-                  <span>{isLiked ? '🧡' : '🤍'}</span>
-                  <span>{art.likesCount + (isLiked ? 1 : 0)}</span>
+                  📖 {art.bookTitle} • S. {art.pageNumber} → Im Buch-Club vergleichen
                 </button>
-                <span className="text-xs font-semibold text-slate-600">💬 {art.commentsCount} Kommentare</span>
               </div>
-            </article>
-          );
-        })}
+            </div>
+            <WipCarousel steps={art.steps} />
+          </article>
+        ))}
       </main>
     </div>
   );
@@ -98,30 +74,106 @@ export function HomeTab({
 
 export function BookClubTab({
   artworks,
+  allBooks,
   book,
+  onSelectBook,
+  pageSummaries,
   templateUrl,
   currentPage,
   setCurrentPage,
   onOpenScanner,
+  onColorThisPage,
+  onCoverUpdated,
 }: {
   artworks: Artwork[];
-  book: { isbn: string; title: string; author: string; cover_url: string; publisher?: string; total_pages?: number } | null;
+  allBooks: BookInfo[];
+  book: BookInfo | null;
+  onSelectBook: (isbn: string) => void;
+  pageSummaries: { pageNumber: number; count: number; previewUrl: string }[];
   templateUrl?: string;
   currentPage: number;
   setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
   onOpenScanner: () => void;
+  onColorThisPage: (isbn: string, page: number) => void;
+  onCoverUpdated: () => void;
 }) {
   const [view, setView] = useState<'stack' | 'grid'>('stack');
 
   return (
     <div>
+      {/* EBENE 1: Alle 8 Bücher in der Buch-Galerie */}
+      <div className="bg-white border-b border-slate-200/80 px-3 pt-3 pb-2.5">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            1. Buch-Galerie ({allBooks.length})
+          </span>
+          <button
+            onClick={onOpenScanner}
+            className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-[#0EA5E9]"
+          >
+            📷 Buch scannen
+          </button>
+        </div>
+
+        <div className="flex gap-2.5 overflow-x-auto pb-1">
+          {allBooks.map((b) => {
+            const active = b.isbn === book?.isbn;
+            return (
+              <button
+                key={b.isbn}
+                onClick={() => onSelectBook(b.isbn)}
+                className={`flex items-center gap-2 shrink-0 rounded-xl p-1.5 pr-3 border text-left transition ${
+                  active
+                    ? 'border-[#0EA5E9] bg-sky-50/70 shadow-2xs'
+                    : 'border-slate-200 bg-slate-50 hover:bg-white'
+                }`}
+              >
+                <img
+                  src={b.cover_url}
+                  alt={b.title}
+                  className="h-10 w-10 rounded-lg object-cover bg-slate-200"
+                />
+                <div className="max-w-[120px]">
+                  <p className="truncate text-xs font-bold text-slate-900">{b.title}</p>
+                  <p className="truncate text-[10px] text-slate-500">{b.author}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Nachträglicher Cover-Upload für jedes Buch */}
+      {book && (
+        <div className="bg-sky-50/70 border-b border-sky-100 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-slate-600">Cover hinzufügen/ändern:</span>
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              try {
+                const url = await uploadImageToStorage(file, 'templates');
+                await updateBookCover(book.isbn, url);
+                onCoverUpdated();
+              } catch (err: any) {
+                alert('Fehler: ' + (err?.message || 'Cover-Upload fehlgeschlagen'));
+              }
+            }}
+            className="max-w-[190px] text-[11px] text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#0EA5E9] file:px-2.5 file:py-1 file:font-bold file:text-white"
+          />
+        </div>
+      )}
+
       <BookClubHeader
-        title={book?.title || 'Secret Garden'}
-        author={book?.author || 'Johanna Basford'}
-        isbn={book?.isbn || '9781780671062'}
-        publisher={book?.publisher || 'Laurence King Publishing'}
+        title={book?.title || 'Malbuch wählen'}
+        author={book?.author || 'Scan starten'}
+        isbn={book?.isbn || ''}
+        publisher={book?.publisher || ''}
         totalPages={book?.total_pages || 96}
-        coverUrl={book?.cover_url || 'https://unsplash.com'}
+        coverUrl={book?.cover_url || 'https://picsum.photos'}
         pageNumber={currentPage}
         pageTemplateUrl={templateUrl}
         onPrevPage={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -129,11 +181,63 @@ export function BookClubTab({
         onOpenScanner={onOpenScanner}
       />
 
-      <div className="px-3 pt-3 pb-2">
-        <div className="grid grid-cols-2 rounded-xl bg-slate-200/70 p-1">
+      {/* EBENE 2: Seiten-Galerie dieses Buchs */}
+      <div className="bg-slate-100/70 border-b border-slate-200/80 px-3 py-2.5">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            2. Gemalte Seiten in diesem Buch
+          </span>
+          {book && (
+            <button
+              onClick={() => onColorThisPage(book.isbn, currentPage)}
+              className="rounded-lg bg-[#F97316] px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              + Seite {currentPage} malen
+            </button>
+          )}
+        </div>
+
+        {pageSummaries.length === 0 ? (
+          <p className="text-xs text-slate-400 py-1">
+            Noch keine gemalten Seiten in diesem Buch. Starte mit „+ Seite {currentPage} malen“!
+          </p>
+        ) : (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {pageSummaries.map((ps) => {
+              const isSelected = ps.pageNumber === currentPage;
+              return (
+                <button
+                  key={ps.pageNumber}
+                  onClick={() => setCurrentPage(ps.pageNumber)}
+                  className={`relative shrink-0 w-16 rounded-xl overflow-hidden border-2 bg-white transition ${
+                    isSelected ? 'border-[#0EA5E9] shadow-xs' : 'border-transparent opacity-80'
+                  }`}
+                >
+                  <img
+                    src={ps.previewUrl}
+                    alt={`Seite ${ps.pageNumber}`}
+                    className="h-14 w-full object-cover bg-slate-200"
+                  />
+                  <div className="px-1 py-0.5 text-center bg-white">
+                    <p className="text-[11px] font-bold text-slate-800">S. {ps.pageNumber}</p>
+                    <p className="text-[9px] text-slate-500">{ps.count} {ps.count === 1 ? 'Bild' : 'Bilder'}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* EBENE 3: Werke zu dieser Seite */}
+      <div className="px-3 pt-2.5 flex items-center justify-between">
+        <span className="text-xs font-bold text-slate-700">
+          3. Werke zu Seite {currentPage} ({artworks.length})
+        </span>
+        <div className="flex rounded-lg bg-slate-200/70 p-0.5">
           <button
             onClick={() => setView('stack')}
-            className={`rounded-lg py-1.5 text-xs font-semibold ${
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
               view === 'stack' ? 'bg-white text-[#0EA5E9]' : 'text-slate-500'
             }`}
           >
@@ -141,21 +245,20 @@ export function BookClubTab({
           </button>
           <button
             onClick={() => setView('grid')}
-            className={`rounded-lg py-1.5 text-xs font-semibold ${
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
               view === 'grid' ? 'bg-white text-[#0EA5E9]' : 'text-slate-500'
             }`}
           >
-            Nebeneinander (2er-Raster)
+            Nebeneinander
           </button>
         </div>
       </div>
-
       {artworks.length === 0 ? (
         <div className="p-8 text-center text-xs text-slate-400">
-          Noch keine Bilder auf Seite {currentPage}. Sei der Erste und lade dein Werk im Tab „Teilen“ hoch!
+          Auf Seite {currentPage} hat noch niemand ein Bild geteilt.
         </div>
       ) : view === 'stack' ? (
-        <div className="divide-y divide-slate-200/80">
+        <div className="divide-y divide-slate-200/80 mt-2">
           {artworks.map((art) => (
             <article key={art.id} className="bg-white py-4">
               <p className="px-4 mb-3 text-sm font-bold text-slate-900">{art.artistHandle}</p>

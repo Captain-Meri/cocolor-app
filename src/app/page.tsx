@@ -10,10 +10,13 @@ import BookFoundModal from '@/components/BookFoundModal';
 import { supabase } from '@/lib/supabase';
 import {
   fetchArtworks,
+  fetchAllBooks,
+  fetchBookPagesOverview,
   lookupBookByIsbn,
   getOrCreateBookByIsbn,
   getPageTemplate,
   BookInfo,
+  PageSummary,
 } from '@/lib/cocolorApi';
 
 type TabType = 'home' | 'bookclub' | 'upload' | 'atelier';
@@ -21,9 +24,11 @@ type TabType = 'home' | 'bookclub' | 'upload' | 'atelier';
 export default function CoColorApp() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [currentIsbn, setCurrentIsbn] = useState<string>('9781780671062');
+  const [allBooks, setAllBooks] = useState<BookInfo[]>([]);
+  const [currentIsbn, setCurrentIsbn] = useState<string>('');
   const [activeBook, setActiveBook] = useState<BookInfo | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSummaries, setPageSummaries] = useState<PageSummary[]>([]);
   const [templateUrl, setTemplateUrl] = useState<string | undefined>(undefined);
   const [feedArtworks, setFeedArtworks] = useState<Artwork[]>([]);
   const [bookArtworks, setBookArtworks] = useState<Artwork[]>([]);
@@ -31,7 +36,6 @@ export default function CoColorApp() {
   const [scannedForUpload, setScannedForUpload] = useState<string>('');
   const [pendingBook, setPendingBook] = useState<BookInfo | null>(null);
 
-  // Prüfen, ob Nutzer bereits eingeloggt ist
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (data.user) {
@@ -51,17 +55,24 @@ export default function CoColorApp() {
   }, []);
 
   const loadData = useCallback(async () => {
-    const all = await fetchArtworks();
+    const [all, books] = await Promise.all([fetchArtworks(), fetchAllBooks()]);
     setFeedArtworks(all);
+    setAllBooks(books);
 
-    const book = await getOrCreateBookByIsbn(currentIsbn);
-    setActiveBook(book);
-
-    const pageArts = await fetchArtworks(currentIsbn, currentPage);
-    setBookArtworks(pageArts);
-
-    const tpl = await getPageTemplate(currentIsbn, currentPage);
-    setTemplateUrl(tpl);
+    const targetIsbn = currentIsbn || all[0]?.bookIsbn || books[0]?.isbn || '';
+    if (targetIsbn) {
+      if (!currentIsbn) setCurrentIsbn(targetIsbn);
+      const [book, summaries, pageArts, tpl] = await Promise.all([
+        getOrCreateBookByIsbn(targetIsbn),
+        fetchBookPagesOverview(targetIsbn),
+        fetchArtworks(targetIsbn, currentPage),
+        getPageTemplate(targetIsbn, currentPage),
+      ]);
+      setActiveBook(book);
+      setPageSummaries(summaries);
+      setBookArtworks(pageArts);
+      setTemplateUrl(tpl);
+    }
   }, [currentIsbn, currentPage]);
 
   useEffect(() => {
@@ -74,8 +85,9 @@ export default function CoColorApp() {
         {activeTab === 'home' && (
           <HomeTab
             artworks={feedArtworks}
-            onOpenBook={(p) => {
-              setCurrentPage(p);
+            onOpenBookPage={(isbn, page) => {
+              setCurrentIsbn(isbn);
+              setCurrentPage(page);
               setActiveTab('bookclub');
             }}
           />
@@ -84,11 +96,22 @@ export default function CoColorApp() {
         {activeTab === 'bookclub' && (
           <BookClubTab
             artworks={bookArtworks}
+            allBooks={allBooks}
             book={activeBook}
+            onSelectBook={(isbn) => {
+              setCurrentIsbn(isbn);
+              setCurrentPage(1);
+            }}
+            pageSummaries={pageSummaries}
             templateUrl={templateUrl}
             currentPage={currentPage}
             setCurrentPage={setCurrentPage}
             onOpenScanner={() => setShowScannerModal(true)}
+            onColorThisPage={(isbn) => {
+              setScannedForUpload(isbn);
+              setActiveTab('upload');
+            }}
+            onCoverUpdated={loadData}
           />
         )}
 
@@ -145,16 +168,18 @@ export default function CoColorApp() {
         {pendingBook && (
           <BookFoundModal
             initialBook={pendingBook}
-            onConfirm={(savedBook) => {
+            onConfirm={async (savedBook) => {
               setPendingBook(null);
               setCurrentIsbn(savedBook.isbn);
               setActiveBook(savedBook);
+              const summaries = await fetchBookPagesOverview(savedBook.isbn);
               if (activeTab === 'upload') {
                 setScannedForUpload(savedBook.isbn);
               } else {
-                setCurrentPage(1);
+                setCurrentPage(summaries[0]?.pageNumber || 1);
                 setActiveTab('bookclub');
               }
+              loadData();
             }}
             onClose={() => setPendingBook(null)}
           />
