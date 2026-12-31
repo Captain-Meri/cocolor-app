@@ -301,3 +301,66 @@ export async function saveBookToSupabase(book: BookInfo): Promise<BookInfo> {
     isNew: false,
   };
 }
+export interface PageSummary {
+  pageNumber: number;
+  count: number;
+  previewUrl: string;
+}
+
+export async function fetchAllBooks(): Promise<BookInfo[]> {
+  const { data } = await supabase
+    .from('books')
+    .select('*')
+    .order('title', { ascending: true });
+
+  if (!data) return [];
+  return data.map((b: any) => ({
+    isbn: b.isbn,
+    title: b.title || `Malbuch (${b.isbn})`,
+    author: b.author || 'Community',
+    cover_url:
+      b.cover_url ||
+      'https://unsplash.com',
+    publisher: b.publisher || '',
+    total_pages: b.total_pages || 96,
+    isNew: false,
+  }));
+}
+
+export interface PageSummary {
+  pageNumber: number;
+  count: number;
+  previewUrl: string;
+}
+
+export async function fetchBookPagesOverview(bookIsbn: string): Promise<PageSummary[]> {
+  const { data } = await supabase
+    .from('artworks')
+    .select(`
+      page_number,
+      artwork_steps ( image_url, step_order )
+    `)
+    .eq('book_isbn', bookIsbn)
+    .order('page_number', { ascending: true });
+
+  if (!data) return [];
+
+  const map = new Map<number, PageSummary>();
+  for (const row of data as any[]) {
+    const steps = (row.artwork_steps || []).sort(
+      (a: any, b: any) => (b.step_order || 1) - (a.step_order || 1)
+    );
+    const img = steps[0]?.image_url || '';
+    const existing = map.get(row.page_number);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      map.set(row.page_number, {
+        pageNumber: row.page_number,
+        count: 1,
+        previewUrl: img,
+      });
+    }
+  }
+  return Array.from(map.values());
+}
