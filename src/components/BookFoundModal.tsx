@@ -19,14 +19,6 @@ export default function BookFoundModal({
   const [previewUrl, setPreviewUrl] = useState<string>(initialBook.cover_url);
   const [saving, setSaving] = useState(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    setCoverFile(file);
-    if (file) {
-      setPreviewUrl(URL.createObjectURL(file));
-    }
-  };
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -70,25 +62,25 @@ export default function BookFoundModal({
           </button>
         </div>
 
-        {/* Cover-Vorschau + Direkt-Kamera-Button */}
-        <div className="flex items-center gap-3.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+        <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
           <img
             src={previewUrl}
             alt="Cover"
             className="h-16 w-14 shrink-0 rounded-lg object-cover border border-slate-200 bg-white"
           />
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-bold text-slate-700 truncate">ISBN: {initialBook.isbn}</p>
-            <label className="mt-1.5 inline-flex items-center gap-1 cursor-pointer rounded-lg bg-[#0EA5E9] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-sky-600">
-              <span>📷 Cover fotografieren</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </label>
+            <p className="text-[11px] font-bold text-slate-700 mb-1">ISBN: {initialBook.isbn}</p>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                setCoverFile(f);
+                if (f) setPreviewUrl(URL.createObjectURL(f));
+              }}
+              className="w-full text-[11px] text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#0EA5E9] file:px-2.5 file:py-1 file:font-bold file:text-white"
+            />
           </div>
         </div>
 
@@ -100,7 +92,7 @@ export default function BookFoundModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="z. B. Mein verzauberter Garten"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#0EA5E9] focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
           />
         </div>
 
@@ -111,7 +103,7 @@ export default function BookFoundModal({
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
             placeholder="z. B. Johanna Basford"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#0EA5E9] focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
           />
         </div>
 
@@ -122,7 +114,7 @@ export default function BookFoundModal({
             value={publisher}
             onChange={(e) => setPublisher(e.target.value)}
             placeholder="z. B. Bassermann Verlag"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#0EA5E9] focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
           />
         </div>
 

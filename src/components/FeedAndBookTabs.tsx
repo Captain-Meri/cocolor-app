@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { Artwork } from '@/types/cocolor';
 import WipCarousel from '@/components/WipCarousel';
 import BookClubHeader from '@/components/BookClubHeader';
+import { BookInfo, uploadImageToStorage, updateBookCover } from '@/lib/cocolorApi';
+
 
 export function HomeTab({
   artworks,

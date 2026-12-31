@@ -364,3 +364,10 @@ export async function fetchBookPagesOverview(bookIsbn: string): Promise<PageSumm
   }
   return Array.from(map.values());
 }
+export async function updateBookCover(isbn: string, coverUrl: string) {
+  const { error } = await supabase
+    .from('books')
+    .update({ cover_url: coverUrl })
+    .eq('isbn', isbn);
+  if (error) throw error;
+}
