@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Artwork } from '@/types/cocolor';
+import { uploadImageToStorage, updateProfileAvatar } from '@/lib/cocolorApi';
 
 export interface UserProfile {
   id: string;
   email: string;
   username: string;
   display_name: string;
+  avatar_url?: string;
 }
 
 export default function AuthAndAtelier({
@@ -57,6 +59,7 @@ export default function AuthAndAtelier({
             email: data.user.email || email,
             username: prof?.username || '@' + email.split('@')[0],
             display_name: prof?.display_name || email.split('@')[0],
+            avatar_url: prof?.avatar_url || '',
           });
         }
       }
@@ -67,16 +70,15 @@ export default function AuthAndAtelier({
     }
   };
 
-   if (!profile) {
+  if (!profile) {
     return (
       <div className="p-4">
         <div className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-2xs">
-          {/* Klarer Umschalter oben */}
           <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 mb-4">
             <button
               type="button"
               onClick={() => setIsRegister(false)}
-              className={`rounded-lg py-2 text-xs font-bold transition ${
+              className={`rounded-lg py-2 text-xs font-bold ${
                 !isRegister ? 'bg-white text-[#0EA5E9] shadow-2xs' : 'text-slate-500'
               }`}
             >
@@ -85,7 +87,7 @@ export default function AuthAndAtelier({
             <button
               type="button"
               onClick={() => setIsRegister(true)}
-              className={`rounded-lg py-2 text-xs font-bold transition ${
+              className={`rounded-lg py-2 text-xs font-bold ${
                 isRegister ? 'bg-white text-[#F97316] shadow-2xs' : 'text-slate-500'
               }`}
             >
@@ -143,7 +145,6 @@ export default function AuthAndAtelier({
     );
   }
 
-
   const myArtworks = artworks.filter(
     (a) => a.artistName === profile.display_name || a.artistHandle === profile.username
   );
@@ -151,11 +152,37 @@ export default function AuthAndAtelier({
   return (
     <div className="p-4 space-y-5">
       <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200/80">
-        <div>
-          <h2 className="text-base font-extrabold text-slate-900">{profile.display_name}</h2>
-          <p className="text-xs text-slate-500">{profile.username}</p>
-          <p className="text-xs text-slate-600 mt-1"><strong>{myArtworks.length}</strong> eigene Werke</p>
+        <div className="flex items-center gap-3">
+          <img
+            src={profile.avatar_url || 'https://picsum.photos'}
+            alt={profile.display_name}
+            className="h-14 w-14 rounded-full object-cover border-2 border-[#0EA5E9] bg-slate-100"
+          />
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">{profile.display_name}</h2>
+            <p className="text-xs text-slate-500">{profile.username}</p>
+            <label className="mt-1 inline-block cursor-pointer text-[11px] font-bold text-[#0EA5E9] hover:underline">
+              📷 Profilbild wählen
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const url = await uploadImageToStorage(file, 'templates');
+                    await updateProfileAvatar(profile.id, url);
+                    onProfileChange({ ...profile, avatar_url: url });
+                  } catch (err: any) {
+                    alert('Avatar-Fehler: ' + (err?.message || 'Upload fehlgeschlagen'));
+                  }
+                }}
+              />
+            </label>
+          </div>
         </div>
+
         <button
           onClick={async () => { await supabase.auth.signOut(); onProfileChange(null); }}
           className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600"
@@ -163,18 +190,23 @@ export default function AuthAndAtelier({
           Abmelden
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        {myArtworks.map((art) => {
-          const latest = art.steps[art.steps.length - 1];
-          if (!latest) return null;
-          return (
-            <div key={art.id} className="aspect-square overflow-hidden rounded-xl bg-white border border-slate-200">
-              <img src={latest.imageUrl} alt={art.bookTitle} className="h-full w-full object-cover" />
-            </div>
-          );
-        })}
+
+      <div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 px-1">
+          Meine Galerie ({myArtworks.length})
+        </h3>
+        <div className="grid grid-cols-2 gap-2.5">
+          {myArtworks.map((art) => {
+            const latest = art.steps[art.steps.length - 1];
+            if (!latest) return null;
+            return (
+              <div key={art.id} className="aspect-square overflow-hidden rounded-xl bg-white border border-slate-200">
+                <img src={latest.imageUrl} alt={art.bookTitle} className="h-full w-full object-cover" />
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
 }
-

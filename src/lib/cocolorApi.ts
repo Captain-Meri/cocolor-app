@@ -371,3 +371,11 @@ export async function updateBookCover(isbn: string, coverUrl: string) {
     .eq('isbn', isbn);
   if (error) throw error;
 }
+// 10. Profilbild (Avatar) in profiles speichern
+export async function updateProfileAvatar(userId: string, avatarUrl: string) {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_url: avatarUrl })
+    .eq('id', userId);
+  if (error) throw error;
+}
