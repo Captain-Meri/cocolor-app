@@ -98,82 +98,126 @@ export function BookClubTab({
   onCoverUpdated: () => void;
 }) {
   const [view, setView] = useState<'stack' | 'grid'>('stack');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showBookList, setShowBookList] = useState(true);
 
-  return (
-    <div>
-      {/* EBENE 1: Alle 8 Bücher in der Buch-Galerie */}
-      <div className="bg-white border-b border-slate-200/80 px-3 pt-3 pb-2.5">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            1. Buch-Galerie ({allBooks.length})
-          </span>
+  const filteredBooks = allBooks.filter((b) => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return true;
+    return (
+      b.title.toLowerCase().includes(q) ||
+      b.author.toLowerCase().includes(q) ||
+      b.isbn.includes(q)
+    );
+  });
+
+  // ANSICHT A: Vertikale Buch-Liste mit Suchfeld & Cover-Vorschau links
+  if (showBookList || !book) {
+    return (
+      <div className="p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-extrabold text-slate-900">
+            Buch-Club ({allBooks.length})
+          </h2>
           <button
             onClick={onOpenScanner}
-            className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-[#0EA5E9]"
+            className="rounded-xl bg-[#0EA5E9] px-3 py-1.5 text-xs font-bold text-white shadow-2xs"
           >
-            📷 Buch scannen
+            📷 Barcode scannen
           </button>
         </div>
 
-        <div className="flex gap-2.5 overflow-x-auto pb-1">
-          {allBooks.map((b) => {
-            const active = b.isbn === book?.isbn;
-            return (
-              <button
-                key={b.isbn}
-                onClick={() => onSelectBook(b.isbn)}
-                className={`flex items-center gap-2 shrink-0 rounded-xl p-1.5 pr-3 border text-left transition ${
-                  active
-                    ? 'border-[#0EA5E9] bg-sky-50/70 shadow-2xs'
-                    : 'border-slate-200 bg-slate-50 hover:bg-white'
-                }`}
-              >
-                <img
-                  src={b.cover_url}
-                  alt={b.title}
-                  className="h-10 w-10 rounded-lg object-cover bg-slate-200"
-                />
-                <div className="max-w-[120px]">
-                  <p className="truncate text-xs font-bold text-slate-900">{b.title}</p>
-                  <p className="truncate text-[10px] text-slate-500">{b.author}</p>
-                </div>
-              </button>
-            );
-          })}
+        {/* Suchfeld für Titel, Autor oder ISBN */}
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="🔍 Buchtitel, Autor oder ISBN suchen..."
+          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#0EA5E9] focus:outline-none"
+        />
+
+        {/* Vertikale Liste untereinander */}
+        <div className="space-y-2">
+          {filteredBooks.map((b) => (
+            <button
+              key={b.isbn}
+              onClick={() => {
+                onSelectBook(b.isbn);
+                setShowBookList(false);
+              }}
+              className="w-full flex items-center gap-3 rounded-2xl bg-white p-2.5 border border-slate-200/80 text-left hover:border-[#0EA5E9] transition"
+            >
+              <img
+                src={b.cover_url}
+                alt={b.title}
+                className="h-14 w-12 shrink-0 rounded-lg object-cover bg-slate-100 border border-slate-200/60"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">{b.title}</p>
+                <p className="truncate text-xs text-slate-500">{b.author}</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">ISBN: {b.isbn}</p>
+              </div>
+              <span className="text-slate-400 text-lg pr-1">›</span>
+            </button>
+          ))}
         </div>
       </div>
+    );
+  }
 
-      {/* Nachträglicher Cover-Upload für jedes Buch */}
-      {book && (
-        <div className="bg-sky-50/70 border-b border-sky-100 px-3 py-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-slate-600">Cover hinzufügen/ändern:</span>
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              try {
-                const url = await uploadImageToStorage(file, 'templates');
-                await updateBookCover(book.isbn, url);
-                onCoverUpdated();
-              } catch (err: any) {
-                alert('Fehler: ' + (err?.message || 'Cover-Upload fehlgeschlagen'));
-              }
-            }}
-            className="max-w-[190px] text-[11px] text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#0EA5E9] file:px-2.5 file:py-1 file:font-bold file:text-white"
-          />
-        </div>
-      )}
+  // ANSICHT B: Einzelnes Buch geöffnet (mit Kauf-Link, Seiten-Galerie & Werken)
+  const buyUrl = `https://amazon.de{encodeURIComponent(book.isbn || book.title)}`;
+
+  return (
+    <div>
+      {/* Zurück-Leiste + Buch-Kauf-Option */}
+      <div className="bg-white border-b border-slate-200/80 px-3 py-2 flex items-center justify-between">
+        <button
+          onClick={() => setShowBookList(true)}
+          className="text-xs font-bold text-[#0EA5E9] hover:underline"
+        >
+          ← Alle Bücher ({allBooks.length})
+        </button>
+
+        <a
+          href={buyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-lg bg-orange-50 border border-orange-200 px-2.5 py-1 text-[11px] font-bold text-[#F97316] hover:bg-orange-100"
+        >
+          🛒 Buch kaufen
+        </a>
+      </div>
+
+      {/* Nachträglicher Cover-Upload */}
+      <div className="bg-sky-50/70 border-b border-sky-100 px-3 py-1.5 flex items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-600">Cover ändern:</span>
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const url = await uploadImageToStorage(file, 'templates');
+              await updateBookCover(book.isbn, url);
+              onCoverUpdated();
+            } catch (err: any) {
+              alert('Fehler: ' + (err?.message || 'Cover-Upload fehlgeschlagen'));
+            }
+          }}
+          className="max-w-[185px] text-[11px] text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#0EA5E9] file:px-2 file:py-1 file:font-bold file:text-white"
+        />
+      </div>
 
       <BookClubHeader
-        title={book?.title || 'Malbuch wählen'}
-        author={book?.author || 'Scan starten'}
-        isbn={book?.isbn || ''}
-        publisher={book?.publisher || ''}
-        totalPages={book?.total_pages || 96}
-        coverUrl={book?.cover_url || 'https://picsum.photos'}
+        title={book.title}
+        author={book.author}
+        isbn={book.isbn}
+        publisher={book.publisher || ''}
+        totalPages={book.total_pages || 96}
+        coverUrl={book.cover_url}
         pageNumber={currentPage}
         pageTemplateUrl={templateUrl}
         onPrevPage={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -181,58 +225,45 @@ export function BookClubTab({
         onOpenScanner={onOpenScanner}
       />
 
-      {/* EBENE 2: Seiten-Galerie dieses Buchs */}
+      {/* Gemalte Seiten in diesem Buch */}
       <div className="bg-slate-100/70 border-b border-slate-200/80 px-3 py-2.5">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            2. Gemalte Seiten in diesem Buch
+            Gemalte Seiten ({pageSummaries.length})
           </span>
-          {book && (
-            <button
-              onClick={() => onColorThisPage(book.isbn, currentPage)}
-              className="rounded-lg bg-[#F97316] px-2.5 py-1 text-[11px] font-bold text-white"
-            >
-              + Seite {currentPage} malen
-            </button>
-          )}
+          <button
+            onClick={() => onColorThisPage(book.isbn, currentPage)}
+            className="rounded-lg bg-[#F97316] px-2.5 py-1 text-[11px] font-bold text-white"
+          >
+            + Seite {currentPage} malen
+          </button>
         </div>
 
-        {pageSummaries.length === 0 ? (
-          <p className="text-xs text-slate-400 py-1">
-            Noch keine gemalten Seiten in diesem Buch. Starte mit „+ Seite {currentPage} malen“!
-          </p>
-        ) : (
+        {pageSummaries.length > 0 && (
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {pageSummaries.map((ps) => {
-              const isSelected = ps.pageNumber === currentPage;
-              return (
-                <button
-                  key={ps.pageNumber}
-                  onClick={() => setCurrentPage(ps.pageNumber)}
-                  className={`relative shrink-0 w-16 rounded-xl overflow-hidden border-2 bg-white transition ${
-                    isSelected ? 'border-[#0EA5E9] shadow-xs' : 'border-transparent opacity-80'
-                  }`}
-                >
-                  <img
-                    src={ps.previewUrl}
-                    alt={`Seite ${ps.pageNumber}`}
-                    className="h-14 w-full object-cover bg-slate-200"
-                  />
-                  <div className="px-1 py-0.5 text-center bg-white">
-                    <p className="text-[11px] font-bold text-slate-800">S. {ps.pageNumber}</p>
-                    <p className="text-[9px] text-slate-500">{ps.count} {ps.count === 1 ? 'Bild' : 'Bilder'}</p>
-                  </div>
-                </button>
-              );
-            })}
+            {pageSummaries.map((ps) => (
+              <button
+                key={ps.pageNumber}
+                onClick={() => setCurrentPage(ps.pageNumber)}
+                className={`shrink-0 w-16 rounded-xl overflow-hidden border-2 bg-white ${
+                  ps.pageNumber === currentPage ? 'border-[#0EA5E9]' : 'border-transparent opacity-80'
+                }`}
+              >
+                <img src={ps.previewUrl} alt={`S. ${ps.pageNumber}`} className="h-14 w-full object-cover" />
+                <div className="py-0.5 text-center">
+                  <p className="text-[11px] font-bold">S. {ps.pageNumber}</p>
+                  <p className="text-[9px] text-slate-500">{ps.count} Bild(er)</p>
+                </div>
+              </button>
+            ))}
           </div>
         )}
       </div>
 
-      {/* EBENE 3: Werke zu dieser Seite */}
+      {/* Werke zu dieser Seite */}
       <div className="px-3 pt-2.5 flex items-center justify-between">
         <span className="text-xs font-bold text-slate-700">
-          3. Werke zu Seite {currentPage} ({artworks.length})
+          Werke zu Seite {currentPage} ({artworks.length})
         </span>
         <div className="flex rounded-lg bg-slate-200/70 p-0.5">
           <button
@@ -253,6 +284,7 @@ export function BookClubTab({
           </button>
         </div>
       </div>
+
       {artworks.length === 0 ? (
         <div className="p-8 text-center text-xs text-slate-400">
           Auf Seite {currentPage} hat noch niemand ein Bild geteilt.
